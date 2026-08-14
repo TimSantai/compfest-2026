@@ -1,0 +1,9 @@
+[submodule "golang-composet-2026-backend"]
+	path = golang-composet-2026-backend
+	url = https://github.com/TimSantai/compest-2026-backend.git
+[submodule "compest-2026-frontend"]
+	path = compest-2026-frontend
+	url = https://github.com/TimSantai/compest-2026-frontend.git
+[submodule "compfest-18-ai"]
+	path = compfest-18-ai
+	url = https://github.com/TimSantai/compfest-18-ai.git

@@ -1,0 +1,192 @@
+name: biopath
+
+# ─────────────────────────────────────────────────────────────────────────────
+# BIOPATH Monorepo Docker Compose
+# Services: go-api · ai-engine · postgres (16) · redis (7) · migrate (one-shot)
+#
+# Usage:
+#   docker compose up -d                  # Start all services
+#   docker compose up -d --build          # Rebuild images first
+#   docker compose up -d --build ai-engine go-api  # Rebuild specific services
+#   docker compose run --rm migrate up    # Run DB migrations
+#   docker compose logs -f go-api         # Tail Go API logs
+#   docker compose logs -f ai-engine      # Tail AI engine logs
+#   docker compose down                   # Stop all
+#   docker compose down -v                # Stop + delete volumes (reset DB)
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Shared environment block — referenced by both `go-api` and `migrate`
+x-app-env: &app-env
+  APP_ENV: development
+  APP_PORT: "8080"
+  CONFIG_PROFILE: development
+
+  # PostgreSQL — points to the postgres service inside the compose network
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_USER: postgres
+  DB_PASSWORD: mysecretpassword
+  DB_NAME: biopath
+  DB_SSLMODE: disable
+
+  # Redis — points to the redis service inside the compose network
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_PASSWORD: ""
+  REDIS_DB: "0"
+
+  # AI Engine — now uses the service name directly (same docker network)
+  AI_ENGINE_BASE_URL: http://ai-engine:8000
+
+services:
+
+  # ─── Python AI Engine ──────────────────────────────────────────────────────
+  ai-engine:
+    container_name: biopath-ai-engine
+    build:
+      context: ./compfest-18-ai
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8000:8000"           # Expose to host for direct testing / curl
+    networks:
+      - biopath-net
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\" || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 120s      # Models are baked in at build time, but graph/predictor load into memory at startup
+
+  # ─── Go Application ────────────────────────────────────────────────────────
+  go-api:
+    container_name: biopath-api
+    build:
+      context: ./golang-composet-2026-backend
+      dockerfile: Dockerfile
+      target: runner
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    env_file:
+      - path: ./golang-composet-2026-backend/.env
+        required: false
+    environment:
+      <<: *app-env
+    volumes:
+      - ./golang-composet-2026-backend/storage/logs:/app/storage/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-engine:
+        condition: service_healthy
+    networks:
+      - biopath-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ─── Migration Runner (one-shot, not long-running) ─────────────────────────
+  # Usage: docker compose run --rm migrate up
+  #        docker compose run --rm migrate seed
+  migrate:
+    container_name: biopath-migrate
+    build:
+      context: ./golang-composet-2026-backend
+      dockerfile: Dockerfile
+      target: builder
+    working_dir: /app
+    entrypoint: ["go", "run", "./cmd/migrate"]
+    command: ["--help"]
+    env_file:
+      - path: ./golang-composet-2026-backend/.env
+        required: false
+    environment:
+      <<: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - biopath-net
+    profiles:
+      - tools
+
+  # ─── PostgreSQL 16 ─────────────────────────────────────────────────────────
+  postgres:
+    container_name: biopath-postgres
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_DB: biopath
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - biopath-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d biopath"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # ─── Redis 7 ───────────────────────────────────────────────────────────────
+  redis:
+    container_name: biopath-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: >
+      redis-server
+      --maxmemory 128mb
+      --maxmemory-policy allkeys-lru
+      --save 60 1
+      --appendonly no
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - biopath-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  # ─── React Frontend ────────────────────────────────────────────────────────
+  frontend:
+    container_name: biopath-frontend
+    build:
+      context: ./compest-2026-frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      go-api:
+        condition: service_healthy
+    networks:
+      - biopath-net
+
+# ─── Networks ─────────────────────────────────────────────────────────────────
+networks:
+  biopath-net:
+    name: biopath-net
+    driver: bridge
+
+# ─── Volumes ──────────────────────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    name: biopath-postgres-data
+  redis_data:
+    name: biopath-redis-data
