@@ -1,6 +1,6 @@
-# BioPath - Compfest 2026 (Tim Santai)
+# BioPath - Compfest 2026 (Pasukan Kebal Whn Yh)
 
-Ini adalah *repository* utama (Induk) untuk ekosistem aplikasi pengoptimalan logistik dan rantai pasok **BioPath** yang dikembangkan oleh **Tim Santai** untuk Compfest 2026. *Repository* ini bertindak sebagai payung besar yang menggabungkan seluruh mikroservis ke dalam modul *Git Submodules* serta mengelola *environment* Docker secara keseluruhan.
+Ini adalah *repository* utama (Induk) untuk ekosistem aplikasi pengoptimalan logistik dan rantai pasok **BioPath** yang dikembangkan oleh **Pasukan Kebal Whn Yh** untuk Compfest 2026. *Repository* ini bertindak sebagai payung besar yang menggabungkan seluruh mikroservis ke dalam modul *Git Submodules* serta mengelola *environment* Docker secara keseluruhan.
 
 ## 🏗️ Struktur Arsitektur (Git Submodules)
 
@@ -68,4 +68,4 @@ git submodule update --remote --merge
 Bila Anda melakukan perubahan pada *folder* *frontend*, *backend*, atau *ai*, commit perubahan tersebut di masing-masing direktori submodule-nya, tekan `push` ke repo yang bersangkutan, baru kemudian *commit* & *push* referensi submodule tersebut dari *repo* induk ini.
 
 ---
-Dikembangkan dengan ❤️ oleh **Tim Santai**.
+Dikembangkan dengan ❤️ oleh **Pasukan Kebal Whn Yh**.
