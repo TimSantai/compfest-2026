@@ -35,8 +35,11 @@ git clone --recursive https://github.com/TimSantai/compfest-2026.git
 cd compfest-2026
 ```
 
-> **Catatan:** Jika Anda sudah terlanjur melakukan *clone* biasa tanpa `--recursive`, Anda dapat menarik submodules secara manual menggunakan perintah:
-> `git submodule update --init --recursive`
+> ⚠️ **PENTING (Lupa Pull Submodule?):** 
+> Jika Anda sudah melakukan `git clone` biasa (tanpa `--recursive`) atau setelah melakukan `git pull` mendapati folder backend/frontend/ai kosong, **WAJIB** jalankan perintah ini untuk mengunduh kode submodulenya:
+> ```bash
+> git submodule update --init --recursive
+> ```
 
 ---
 
